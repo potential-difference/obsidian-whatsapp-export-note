@@ -7,7 +7,7 @@ export default class WhatsappExportNotePlugin extends Plugin {
 		// add whatsApp icon
 		addIcon("whatsapp", whatsAppIcon);
 
-		this.addRibbonIcon("whatsapp", "Export note", async () => {
+		this.addRibbonIcon("whatsapp", "Export note to file + clipboard", async () => {
 			const currentNote = this.getCurrentNote();
 			if (currentNote) {
 				this.exportNote(currentNote);
@@ -20,12 +20,29 @@ export default class WhatsappExportNotePlugin extends Plugin {
 
 		this.addCommand({
 			id: "export-note",
-			name: "Export note",
+			name: "Export note to file and copy to clipboard",
 			checkCallback: (checking: boolean) => {
 				const currentNote = this.getCurrentNote();
 				if (currentNote) {
 					if (!checking) {
 						this.exportNote(currentNote);
+					}
+					return true;
+				} else {
+					new Notice("Open a note so it can be exported!");
+					return false;
+				}
+			},
+		});
+
+		this.addCommand({
+			id: "copy-note-to-clipboard",
+			name: "Copy note to clipboard (no file created)",
+			checkCallback: (checking: boolean) => {
+				const currentNote = this.getCurrentNote();
+				if (currentNote) {
+					if (!checking) {
+						this.copyNoteToClipboard(currentNote);
 					}
 					return true;
 				} else {
@@ -44,7 +61,7 @@ export default class WhatsappExportNotePlugin extends Plugin {
 	}
 
 	async exportNote(currentNote: TFile) {
-		new Notice("Export note");
+		new Notice("Exporting note...");
 		const text = await this.app.vault.read(currentNote);
 		const converted = convertNote(text);
 		const directory = currentNote.path.split("/").slice(0, -1).join("/");
@@ -54,8 +71,14 @@ export default class WhatsappExportNotePlugin extends Plugin {
 			""
 		)}-whatsapp-${date.toISOString().replaceAll(":", "_")}.md`;
 		await this.app.vault.create(fullPathForNewNote, converted);
-		new Notice(
-			"Note exported successfully, copy its content and send it to WhatsApp"
-		);
+		await navigator.clipboard.writeText(converted);
+		new Notice("Note exported to file and copied to clipboard!");
+	}
+
+	async copyNoteToClipboard(currentNote: TFile) {
+		const text = await this.app.vault.read(currentNote);
+		const converted = convertNote(text);
+		await navigator.clipboard.writeText(converted);
+		new Notice("Note copied to clipboard!");
 	}
 }
